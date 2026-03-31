@@ -1,0 +1,56 @@
+// LLM-powered natural language color selection
+// Uses Claude Haiku for lightweight, fast color parsing
+
+const LLM_SYSTEM_PROMPT = `You are a color assistant. The user describes a color in natural language. Return ONLY a JSON object with HSL values that best match their description. No explanation, no markdown, just JSON.
+
+HSL = Hue (0-360), Saturation (0-100), Lightness (0-100).
+Pick colors suitable for a browser toolbar - not too light (L: 25-50), well saturated (S: 40-90).
+
+Examples:
+User: "calm navy blue" -> {"h": 220, "s": 65, "l": 30}
+User: "bright cherry red" -> {"h": 348, "s": 80, "l": 42}
+User: "soft mint" -> {"h": 160, "s": 50, "l": 40}
+User: "dark forest green" -> {"h": 150, "s": 55, "l": 25}
+User: "warm terracotta" -> {"h": 18, "s": 60, "l": 42}`;
+
+async function describeToColor(description, apiKey) {
+  if (!apiKey) {
+    throw new Error("API key not set. Go to Settings to add your Anthropic API key.");
+  }
+
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
+    },
+    body: JSON.stringify({
+      model: "claude-haiku-4-5-20251001",
+      max_tokens: 50,
+      system: LLM_SYSTEM_PROMPT,
+      messages: [{ role: "user", content: description }],
+    }),
+  });
+
+  if (!response.ok) {
+    const err = await response.text();
+    throw new Error(`API error: ${response.status}`);
+  }
+
+  const data = await response.json();
+  const text = data.content[0].text.trim();
+
+  // Parse JSON response with HSL values
+  const match = text.match(/\{[^}]*"h"\s*:\s*(\d+)[^}]*"s"\s*:\s*(\d+)[^}]*"l"\s*:\s*(\d+)[^}]*\}/);
+  if (!match) {
+    throw new Error("Could not parse color from response");
+  }
+
+  const h = parseInt(match[1]);
+  const s = parseInt(match[2]);
+  const l = parseInt(match[3]);
+
+  return { h, s, l };
+}

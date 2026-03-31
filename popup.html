@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="current-bar" id="currentBar"></div>
+
+  <div class="header">
+    <h1>🦑 Cuttlefish</h1>
+    <div class="header-actions">
+      <button class="btn-icon" id="settingsBtn" title="Settings">&#9881;</button>
+      <button class="btn-icon" id="resetBtn" title="Reset to default">Reset</button>
+    </div>
+  </div>
+
+  <!-- Settings panel (hidden by default) -->
+  <div class="settings-panel" id="settingsPanel">
+    <label for="profileNameInput">Profile Name</label>
+    <input type="text" id="profileNameInput" placeholder="e.g. Work, Personal...">
+    <div class="settings-hint">Shown on the new tab page.</div>
+    <label for="apiKeyInput" style="margin-top: 10px">Anthropic API Key</label>
+    <input type="password" id="apiKeyInput" placeholder="sk-ant-...">
+    <div class="settings-hint">Required for "Describe a color" feature. Uses Claude Haiku.</div>
+  </div>
+
+  <!-- Presets -->
+  <div class="section">
+    <div class="section-title">Presets <span class="save-hint" id="saveHint"></span></div>
+    <div class="preset-grid" id="presetGrid"></div>
+    <div class="preset-grid" id="customGrid" style="margin-top: 8px;"></div>
+  </div>
+
+  <!-- HSL Picker -->
+  <div class="section">
+    <div class="section-title">Custom Color</div>
+    <div class="picker-row">
+      <div class="picker-preview" id="pickerPreview"></div>
+      <div class="picker-sliders">
+        <div class="slider-row">
+          <label>H</label>
+          <input type="range" id="hue-slider" min="0" max="360" value="207">
+        </div>
+        <div class="slider-row">
+          <label>S</label>
+          <input type="range" id="sat-slider" min="0" max="100" value="80">
+        </div>
+        <div class="slider-row">
+          <label>L</label>
+          <input type="range" id="lit-slider" min="10" max="60" value="38">
+        </div>
+      </div>
+      <div class="picker-actions">
+        <input type="text" class="hex-input" id="hexInput" value="#1371b8" maxlength="7">
+        <button class="btn-small" id="saveToPresetBtn" title="Save to preset">&#128190;</button>
+        <button class="btn-small" id="pickFromPageBtn" title="Pick from page">&#127912;</button>
+        <button class="btn-small" id="eyeDropperBtn" title="Eyedropper">&#128065;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Frame Style -->
+  <div class="section">
+    <div class="section-title">Frame Style</div>
+    <div class="style-row">
+      <div class="style-group">
+        <label class="style-label">Thickness</label>
+        <div class="slider-with-value">
+          <input type="range" id="thickness-slider" min="1" max="14" value="4" class="frame-slider">
+          <span class="slider-val" id="thickness-val">4px</span>
+        </div>
+      </div>
+      <div class="style-group">
+        <label class="style-label">Effect</label>
+        <div class="style-options" id="effectOptions">
+          <button class="style-btn active" data-val="solid">Solid</button>
+          <button class="style-btn" data-val="gradient">Gradient</button>
+          <button class="style-btn" data-val="glow">Glow</button>
+          <button class="style-btn" data-val="top-only">Top only</button>
+        </div>
+      </div>
+      <div class="style-group">
+        <label class="style-label">Pattern</label>
+        <div class="style-options" id="patternOptions">
+          <button class="style-btn pattern-preview active" data-val="none"><span class="pp-none"></span></button>
+          <button class="style-btn pattern-preview" data-val="stripes"><span class="pp-stripes"></span></button>
+          <button class="style-btn pattern-preview" data-val="chevron"><span class="pp-chevron"></span></button>
+          <button class="style-btn pattern-preview" data-val="dots"><span class="pp-dots"></span></button>
+          <button class="style-btn pattern-preview" data-val="wave"><span class="pp-wave"></span></button>
+          <button class="style-btn pattern-preview" data-val="candy"><span class="pp-candy"></span></button>
+        </div>
+      </div>
+      <div class="style-group" id="patternSlidersGroup">
+        <label class="style-label">Size</label>
+        <div class="slider-with-value">
+          <input type="range" id="patternSize-slider" min="2" max="20" value="8" class="frame-slider">
+          <span class="slider-val" id="patternSize-val">8</span>
+        </div>
+      </div>
+      <div class="style-group" id="patternWeightGroup">
+        <label class="style-label">Weight</label>
+        <div class="slider-with-value">
+          <input type="range" id="patternWeight-slider" min="1" max="6" value="2" step="0.5" class="frame-slider">
+          <span class="slider-val" id="patternWeight-val">2</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LLM describe -->
+  <div class="section">
+    <div class="section-title">Describe a Color</div>
+    <div class="llm-row">
+      <input type="text" class="llm-input" id="llmInput"
+             placeholder="e.g. warm terracotta, calm ocean...">
+      <button class="btn-go" id="llmBtn">Go</button>
+    </div>
+    <div class="llm-status" id="llmStatus"></div>
+  </div>
+
+  <script src="colors.js"></script>
+  <script src="llm.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
