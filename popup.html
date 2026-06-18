@@ -25,6 +25,20 @@
     <div class="settings-hint">Required for "Describe a color" feature. Uses Claude Haiku.</div>
   </div>
 
+  <!-- Describe a Color -->
+  <div class="section">
+    <div class="section-title">Describe a Color</div>
+    <div class="llm-row">
+      <div class="autocomplete-wrap">
+        <input type="text" class="llm-input" id="llmInput"
+               placeholder="e.g. warm terracotta, calm ocean..." autocomplete="off">
+        <div class="autocomplete-dropdown" id="autocompleteDropdown"></div>
+      </div>
+      <button class="btn-go" id="llmBtn">Go</button>
+    </div>
+    <div class="llm-status" id="llmStatus"></div>
+  </div>
+
   <!-- Presets -->
   <div class="section">
     <div class="section-title">Presets <span class="save-hint" id="saveHint"></span></div>
@@ -108,18 +122,8 @@
     </div>
   </div>
 
-  <!-- LLM describe -->
-  <div class="section">
-    <div class="section-title">Describe a Color</div>
-    <div class="llm-row">
-      <input type="text" class="llm-input" id="llmInput"
-             placeholder="e.g. warm terracotta, calm ocean...">
-      <button class="btn-go" id="llmBtn">Go</button>
-    </div>
-    <div class="llm-status" id="llmStatus"></div>
-  </div>
-
   <script src="colors.js"></script>
+  <script src="color-dictionary.js"></script>
   <script src="llm.js"></script>
   <script src="popup.js"></script>
 </body>

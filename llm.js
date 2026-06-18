@@ -1,5 +1,5 @@
-// LLM-powered natural language color selection
-// Uses Claude Haiku for lightweight, fast color parsing
+// Color description resolver
+// Priority: 1) Built-in dictionary  2) LLM API (if key provided)
 
 const LLM_SYSTEM_PROMPT = `You are a color assistant. The user describes a color in natural language. Return ONLY a JSON object with HSL values that best match their description. No explanation, no markdown, just JSON.
 
@@ -14,8 +14,15 @@ User: "dark forest green" -> {"h": 150, "s": 55, "l": 25}
 User: "warm terracotta" -> {"h": 18, "s": 60, "l": 42}`;
 
 async function describeToColor(description, apiKey) {
+  // Try built-in dictionary first
+  const dictResult = lookupColor(description);
+  if (dictResult) {
+    return { ...dictResult, source: "dictionary" };
+  }
+
+  // Fall back to LLM API
   if (!apiKey) {
-    throw new Error("API key not set. Go to Settings to add your Anthropic API key.");
+    throw new Error("No match found. Try simpler terms like 'navy blue' or 'warm terracotta'.");
   }
 
   const response = await fetch("https://api.anthropic.com/v1/messages", {
@@ -35,22 +42,21 @@ async function describeToColor(description, apiKey) {
   });
 
   if (!response.ok) {
-    const err = await response.text();
     throw new Error(`API error: ${response.status}`);
   }
 
   const data = await response.json();
   const text = data.content[0].text.trim();
 
-  // Parse JSON response with HSL values
   const match = text.match(/\{[^}]*"h"\s*:\s*(\d+)[^}]*"s"\s*:\s*(\d+)[^}]*"l"\s*:\s*(\d+)[^}]*\}/);
   if (!match) {
     throw new Error("Could not parse color from response");
   }
 
-  const h = parseInt(match[1]);
-  const s = parseInt(match[2]);
-  const l = parseInt(match[3]);
-
-  return { h, s, l };
+  return {
+    h: parseInt(match[1]),
+    s: parseInt(match[2]),
+    l: parseInt(match[3]),
+    source: "api",
+  };
 }

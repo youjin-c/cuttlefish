@@ -303,34 +303,167 @@ function setupStyleGroup(groupId, onChange) {
   });
 }
 
-// --- LLM ---
+// --- Describe a Color (LLM + Autocomplete) ---
 function setupLlm() {
   const input = document.getElementById("llmInput");
   const btn = document.getElementById("llmBtn");
   const status = document.getElementById("llmStatus");
+  const dropdown = document.getElementById("autocompleteDropdown");
+  let selectedIndex = -1;
 
+  // Autocomplete on input
+  input.addEventListener("input", () => {
+    const q = input.value.trim();
+    if (q.length < 1) {
+      hideDropdown();
+      return;
+    }
+    showSuggestions(q);
+  });
+
+  // Keyboard navigation
+  input.addEventListener("keydown", (e) => {
+    const items = dropdown.querySelectorAll(".ac-item");
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
+      updateSelection(items);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      selectedIndex = Math.max(selectedIndex - 1, -1);
+      updateSelection(items);
+    } else if (e.key === "Enter") {
+      if (selectedIndex >= 0 && items[selectedIndex]) {
+        e.preventDefault();
+        items[selectedIndex].click();
+      } else {
+        run();
+      }
+    } else if (e.key === "Escape") {
+      hideDropdown();
+    }
+  });
+
+  // Hide on blur (with delay for click)
+  input.addEventListener("blur", () => {
+    setTimeout(hideDropdown, 150);
+  });
+
+  // Show on focus if there's text
+  input.addEventListener("focus", () => {
+    const q = input.value.trim();
+    if (q.length >= 1) showSuggestions(q);
+  });
+
+  async function showSuggestions(query) {
+    const data = await chrome.storage.local.get(["namedColors"]);
+    const customColors = data.namedColors || {};
+    const results = searchColors(query, customColors);
+
+    if (results.length === 0) {
+      hideDropdown();
+      return;
+    }
+
+    dropdown.innerHTML = "";
+    selectedIndex = -1;
+
+    for (const r of results) {
+      const item = document.createElement("div");
+      item.className = "ac-item";
+
+      const swatch = document.createElement("div");
+      swatch.className = "ac-swatch";
+      swatch.style.backgroundColor = r.hex;
+
+      const name = document.createElement("span");
+      name.className = "ac-name";
+      name.innerHTML = highlightMatch(r.name, query);
+
+      item.appendChild(swatch);
+      item.appendChild(name);
+
+      if (r.source === "custom") {
+        const tag = document.createElement("span");
+        tag.className = "ac-tag";
+        tag.textContent = "mine";
+        item.appendChild(tag);
+      } else if (r.source === "modified") {
+        const tag = document.createElement("span");
+        tag.className = "ac-tag";
+        tag.textContent = "mix";
+        item.appendChild(tag);
+      }
+
+      item.addEventListener("click", () => {
+        const rgb = hexToRgb(r.hex);
+        if (rgb) {
+          applyColor(rgb);
+          syncPickerFromRgb(rgb);
+          highlightActive(r.hex);
+          input.value = r.name;
+          status.textContent = `${r.hex}`;
+          status.className = "llm-status";
+        }
+        hideDropdown();
+      });
+
+      dropdown.appendChild(item);
+    }
+
+    dropdown.classList.add("visible");
+  }
+
+  function hideDropdown() {
+    dropdown.classList.remove("visible");
+    selectedIndex = -1;
+  }
+
+  function updateSelection(items) {
+    items.forEach((item, i) => {
+      item.classList.toggle("selected", i === selectedIndex);
+    });
+    // Preview color on arrow key
+    if (selectedIndex >= 0 && items[selectedIndex]) {
+      const swatch = items[selectedIndex].querySelector(".ac-swatch");
+      if (swatch) {
+        const hex = swatch.style.backgroundColor;
+        // Parse rgb() from style
+        const m = hex.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
+        if (m) {
+          const rgb = [parseInt(m[1]), parseInt(m[2]), parseInt(m[3])];
+          updatePickerPreview(rgb);
+        }
+      }
+    }
+  }
+
+  function highlightMatch(name, query) {
+    const idx = name.toLowerCase().indexOf(query.toLowerCase());
+    if (idx === -1) return name;
+    return name.slice(0, idx) + "<mark>" + name.slice(idx, idx + query.length) + "</mark>" + name.slice(idx + query.length);
+  }
+
+  // Go button - full resolve (dictionary + API fallback)
   const run = async () => {
     const desc = input.value.trim();
     if (!desc) return;
 
-    const data = await chrome.storage.local.get(["apiKey"]);
-    if (!data.apiKey) {
-      status.textContent = "Set your API key in Settings first.";
-      status.className = "llm-status error";
-      return;
-    }
-
+    hideDropdown();
     btn.disabled = true;
-    status.textContent = "Thinking...";
+    status.textContent = "";
     status.className = "llm-status";
 
     try {
+      const data = await chrome.storage.local.get(["apiKey"]);
       const hsl = await describeToColor(desc, data.apiKey);
       const rgb = hslToRgb(hsl.h, hsl.s, hsl.l);
       applyColor(rgb);
       syncPickerFromRgb(rgb);
       highlightActive(rgbToHex(...rgb));
-      status.textContent = `Got it: hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%)`;
+      const via = hsl.source === "dictionary" ? "dictionary" : "API";
+      status.textContent = `hsl(${hsl.h}, ${hsl.s}%, ${hsl.l}%) via ${via}`;
       status.className = "llm-status";
     } catch (e) {
       status.textContent = e.message;
@@ -341,8 +474,47 @@ function setupLlm() {
   };
 
   btn.addEventListener("click", run);
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") run();
+}
+
+// --- Name & Save Custom Color ---
+function setupSaveBtn() {
+  const btn = document.getElementById("saveToPresetBtn");
+  btn.addEventListener("click", () => {
+    if (!currentRgb) return;
+    if (saveMode) {
+      exitSaveMode();
+      btn.classList.remove("active-mode");
+    } else {
+      // Ask for a name
+      const name = prompt("Name this color (optional, press Cancel to skip):");
+      if (name !== null && name.trim()) {
+        // Save to named colors dictionary
+        const [r, g, b] = currentRgb;
+        const rgb = currentRgb.map((c) => c / 255);
+        const max = Math.max(...rgb);
+        const min = Math.min(...rgb);
+        const l = (max + min) / 2;
+        let s = 0, h = 0;
+        if (max !== min) {
+          const d = max - min;
+          s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+          if (max === rgb[0]) h = ((rgb[1] - rgb[2]) / d + (rgb[1] < rgb[2] ? 6 : 0)) / 6;
+          else if (max === rgb[1]) h = ((rgb[2] - rgb[0]) / d + 2) / 6;
+          else h = ((rgb[0] - rgb[1]) / d + 4) / 6;
+        }
+        const hsl = { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+
+        chrome.storage.local.get(["namedColors"], (data) => {
+          const named = data.namedColors || {};
+          named[name.trim().toLowerCase()] = hsl;
+          chrome.storage.local.set({ namedColors: named });
+        });
+      }
+
+      // Enter save mode to pick a slot
+      enterSaveMode();
+      btn.classList.add("active-mode");
+    }
   });
 }
 
@@ -448,20 +620,6 @@ function activateStyleBtn(groupId, val) {
 }
 
 // --- Save to Preset ---
-function setupSaveBtn() {
-  const btn = document.getElementById("saveToPresetBtn");
-  btn.addEventListener("click", () => {
-    if (!currentRgb) return;
-    if (saveMode) {
-      exitSaveMode();
-      btn.classList.remove("active-mode");
-    } else {
-      enterSaveMode();
-      btn.classList.add("active-mode");
-    }
-  });
-}
-
 // --- Pick from Page ---
 function setupPickFromPage() {
   document.getElementById("pickFromPageBtn").addEventListener("click", async () => {
