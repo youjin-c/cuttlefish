@@ -77,7 +77,3 @@ Cuttlefish injects a thin colored frame (top, bottom, left, right) into every we
 ## License
 
 MIT
-
-## Support
-
-If you like Cuttlefish, consider [buying me a coffee](https://buymeacoffee.com/) ☕
