@@ -3,6 +3,7 @@
   "name": "Cuttlefish",
   "version": "1.0.0",
   "description": "Color-code your browser profiles. Like VS Code Peacock, but for your browser.",
+  "homepage_url": "https://github.com/youjin-c/cuttlefish",
   "permissions": ["storage", "tabs", "activeTab", "scripting"],
   "action": {
     "default_popup": "popup.html",
